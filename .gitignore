@@ -1,0 +1,4 @@
+releases/
+*.apk
+.DS_Store
+*.log

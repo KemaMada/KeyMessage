@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KeyMessage - P2P Messaging Protocol</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+  <div class="terminal">
+    <div class="terminal-header">
+      <div class="terminal-dots">
+        <div class="terminal-dot r"></div>
+        <div class="terminal-dot y"></div>
+        <div class="terminal-dot g"></div>
+      </div>
+      <div class="terminal-title" data-i18n="header_title">KeyMessage v1.0.0 - P2P Encrypted Messenger</div>
+      <div class="lang-switch">
+        <button class="lang-btn" data-lang="es">ES</button>
+        <span class="lang-sep">|</span>
+        <button class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </div>
+    <div class="terminal-body" id="terminal">
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_1">Booting secure environment...</span></div>
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_2">Loading cryptographic modules...</span></div>
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_3">RSA-2048 keys ready.</span></div>
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_4">AES-256-GCM engine online.</span></div>
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_5">WebRTC stack initialized.</span></div>
+      <div class="line"><span class="prompt">[KEYMESSAGE]</span> <span class="prompt-green" data-i18n="boot_6">WebSocket relay connected.</span></div>
+      <div class="line"><br></div>
+
+      <div class="ascii-box">
+        _  __          __  __                                
+       | |/ /         |  \/  |                               
+       | ' / ___ _   _| \  / | ___  ___ ___  __ _  __ _  ___ 
+       |  < / _ \ | | | |\/| |/ _ \/ __/ __|/ _` |/ _` |/ _ \
+       | . \  __/ |_| | |  | |  __/\__ \__ \ (_| | (_| |  __/
+       |_|\_\___|\__, |_|  |_|\___||___/___/\__,_|\__, |\___|
+                  __/ |                            __/ |     
+                 |___/                            |___/      
+      </div>
+
+      <hr class="divider">
+
+      <div class="section-title" data-i18n="spec_title">Protocol Specification</div>
+
+      <div class="line"><span class="prompt-cyan">$</span> <span class="prompt-green">cat</span> protocol.md | less</div>
+      <div class="line"><br></div>
+
+      <div class="sub-title" data-i18n="section_1">1. Identity</div>
+      <div class="line indent" data-i18n="desc_1a">Each device generates an <span class="key">RSA-2048</span> keypair on first launch.</div>
+      <div class="line indent" data-i18n="desc_1b"><span class="key">Seed phrase</span>: 12 words -- recoverable wallet-style identity.</div>
+      <div class="line indent" data-i18n="desc_1c"><span class="key">nodeId</span> = SHA-256(publicKey)[:40] (hex)</div>
+      <div class="line indent" data-i18n="desc_1d">Identity persisted in <span class="val-cyan">EncryptedSharedPreferences</span>.</div>
+      <div class="line"><br></div>
+
+      <div class="sub-title" data-i18n="section_2">2. Relay Connection</div>
+      <div class="line indent"><span class="prompt-cyan">ws://13.140.155.230:3001/ws?nodeId=<span class="val">&lt;nodeId&gt;</span></span></div>
+      <div class="line indent" data-i18n="desc_2a">Relay responds: <span class="val-cyan">{type: "peers", list: [...]}</span></div>
+      <div class="line indent" data-i18n="desc_2b">Relay broadcasts: <span class="val-cyan">{type: "peer_online", nodeId: A}</span></div>
+      <div class="line"><br></div>
+
+      <div class="ascii-box">
+       <span data-i18n="relay_box_1">Relay: km-signaling (ws://13.140.155.230:3001)</span>
+       <span data-i18n="relay_box_2">Only forwards signaling messages:</span>
+         - peer_online / peer_offline (presence)
+         - sdp (offers/answers)
+         - ice (candidates)
+         - contact_exchange
+
+       <span data-i18n="relay_box_7">No message storage</span>
+       <span data-i18n="relay_box_8">No chat message forwarding</span>
+      </div>
+
+      <div class="ascii-box red">
+                    WebSocket                     WebSocket
+                    (signaling)                   (signaling)
+       +-----------------------+       +-----------------------+
+       |   Device A            |       |   Device B            |
+       |   nodeId: A           |       |   nodeId: B           |
+       +----------+------------+       +----------+------------+
+                  |                              |
+                  +----------- WebRTC -----------+
+                              DataChannel
+                           (encrypted P2P)
+
+                  +------------------------------+
+                  |   coturn:3478 (STUN/TURN)     |
+                  |  (fallback if NAT blocks P2P) |
+                  +------------------------------+
+      </div>
+
+      <div class="sub-title" data-i18n="section_3">3. Contact Discovery</div>
+      <div class="line indent" data-i18n="desc_3a">QR code contains: <span class="val-cyan">Name|PublicKey</span></div>
+      <div class="line indent" data-i18n="desc_3b">Scanner adds contact locally and sends <span class="key">contact_exchange</span> via relay.</div>
+      <div class="line indent" data-i18n="desc_3c">Both sides call <span class="val-cyan">checkContactOnline()</span> to trigger WebRTC.</div>
+      <div class="line"><br></div>
+
+      <div class="sub-title" data-i18n="section_4">4. WebRTC Negotiation</div>
+      <div class="line indent" data-i18n="desc_4a">The peer with the <span class="key">lower nodeId</span> creates the Offer.</div>
+      <div class="line indent" data-i18n="desc_4b">If both nodeIds are greater than the peer's, they wait for the peer to initiate.</div>
+      <div class="line"><br></div>
+
+      <pre class="code-block">
+[RTC-01] peer_online received
+[RTC-02] contact found
+[RTC-03] Creating PeerConnection (STUN only)
+[RTC-04] PeerConnection created
+[RTC-05] Creating DataChannel (offerer only)
+[RTC-06] DataChannel created
+[RTC-07] Creating Offer (if myNodeId &lt; peerId)
+[RTC-08] Offer created
+[RTC-09] Offer sent via relay -- {type: "sdp", from:A, data:{sdp, type:"offer"}}
+[RTC-10] SetRemoteDescription (offer/answer received)
+[RTC-11] RemoteDescription set -- Creating Answer
+[RTC-12] Answer created -- sent via relay
+[RTC-13] ICE candidates generated (STUN)
+[RTC-14] ICE received and added
+[RTC-15] ICE state: CHECKING to CONNECTED
+[RTC-16] ICE CONNECTED
+[RTC-17] DataChannel OPEN
+      </pre>
+
+      <div class="sub-title" data-i18n="section_5">5. Message Encryption</div>
+      <div class="line indent" data-i18n="desc_5a">Hybrid encryption: <span class="key">RSA + AES-256-GCM</span></div>
+      <div class="line indent" data-i18n="desc_5b">1. Generate random <span class="val">256-bit AES key</span></div>
+      <div class="line indent" data-i18n="desc_5c">2. Encrypt message with <span class="val">AES-256-GCM</span> (12-byte nonce)</div>
+      <div class="line indent" data-i18n="desc_5d">3. Encrypt AES key with <span class="val">RSA-OAEP</span> (destination public key)</div>
+      <div class="line indent" data-i18n="desc_5e">4. Format: <span class="val-cyan">base64(aes_key).base64(iv).base64(ciphertext)</span></div>
+      <div class="line"><br></div>
+      <div class="line indent" data-i18n="desc_5f">Sent via DataChannel:</div>
+      <pre class="code-block">
+{
+  type: "msg",
+  data: "&lt;encrypted_payload&gt;",
+  id: "&lt;uuid&gt;"
+}
+      </pre>
+      <div class="line indent" data-i18n="desc_5g">ACK response:</div>
+      <pre class="code-block">
+{
+  type: "ack",
+  id: "&lt;uuid&gt;"
+}
+      </pre>
+
+      <div class="sub-title" data-i18n="section_6">6. Message Queue</div>
+      <div class="line indent" data-i18n="desc_6a">If WebRTC is not yet connected, messages are queued with <span class="key">SENDING</span> status.</div>
+      <div class="line indent" data-i18n="desc_6b">When WebRTC connects, <span class="val-cyan">retryQueuedMessages()</span> re-sends them.</div>
+      <div class="line"><br></div>
+
+      <div class="sub-title" data-i18n="section_7">7. Contact Exchange (fallback)</div>
+      <div class="line indent" data-i18n="desc_7a">If a decrypted message starts with <span class="val-cyan">[CONTACT_EXCHANGE]</span>,</div>
+      <div class="line indent" data-i18n="desc_7b">it is processed as a contact exchange even if the relay was unavailable.</div>
+      <div class="line"><br></div>
+
+      <hr class="divider">
+
+      <div class="section-title" data-i18n="releases_title">Releases</div>
+
+      <div class="line"><span class="prompt-cyan">$</span> <span class="prompt-green" data-i18n="releases_ls">ls</span> releases/</div>
+      <div class="line"><br></div>
+
+      <div id="releases-container">
+        <div class="empty-state" data-i18n="releases_empty">> No releases published yet. Check back soon.</div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="section-title" data-i18n="sysinfo_title">System Info</div>
+      <div class="line indent"><span class="key" data-i18n="sys_app">Application</span>: <span class="val">KeyMessage</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_dev">Developer</span>: <span class="val">KemaMada</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_relay">Signaling Relay</span>: <span class="val-cyan">ws://13.140.155.230:3001</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_stun">STUN/TURN</span>: <span class="val-cyan">coturn:3478</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_enc">Encryption</span>: <span class="val">RSA-2048 + AES-256-GCM</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_transport">Transport</span>: <span class="val">WebRTC DataChannel (P2P)</span></div>
+      <div class="line indent"><span class="key" data-i18n="sys_status">Status</span>: <span class="val" data-i18n="sys_status_val">active</span></div>
+      <div class="line"><br></div>
+
+      <div class="line">
+        <span data-i18n="prompt_root">[root@keymessage ~]#</span>
+        <span class="cursor"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="prompt-red">[</span>KeyMessage<span class="prompt-red">]</span> &copy; 2026 <a href="mailto:6kemamada9@gmail.com" style="color:#00ff88;text-decoration:none;">KemaMada</a> &nbsp;|&nbsp;
+    <a href="#" data-i18n="footer_proto">Protocol v1.0.0</a> &nbsp;|&nbsp;
+    <span data-i18n="footer_tag">P2P Encrypted Messaging</span>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
